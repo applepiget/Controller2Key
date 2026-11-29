@@ -1,83 +1,110 @@
-# Controller2Key - Gamepad to Keyboard Visualizer
+# Controller2Key · NBA2KOL2 直播操作显示
 
-An interactive web application that maps Gamepad inputs to Keyboard keys in real-time. Designed to help visualize controller inputs as keyboard strokes, useful for tutorials, streaming overlays, or input testing.
+给 NBA2KOL2 主播用的**操作显示浮窗**：把你手柄／键盘上按了什么，实时、好看地显示在直播画面上，观众一眼看懂你在干什么。
 
-## Features
+下载 `Controller2Key-1.0.0-portable.exe`，双击就能用，不用装 Node、不用装浏览器、不用配置。
 
-- **Real-time Visualization**: Instantly see which keyboard keys correspond to your controller inputs.
-- **Dynamic Mapping**: Load custom key mappings via JSON files without restarting the application.
-- **Visual Feedback**:
-  - **Controller View**: Highlights pressed buttons and stick movements on a virtual controller.
-  - **Keyboard View**: Highlights mapped keys with high-contrast visual feedback (glow, color change).
-- **Customizable**: Supports standard gamepad layouts (Xbox/PlayStation style).
+---
 
-## Getting Started
+## 为什么是"显示"而不是"改键"
 
-### Prerequisites
+NBA2KOL2 原生支持手柄（游戏里 `设置 → 键盘设置 → 手柄设置`），所以不需要把手柄"转成键盘"去骗游戏——那样反而会和游戏自带的手柄输入打架。
 
-- Node.js (v16 or higher)
-- A Gamepad/Controller connected to your computer
+主播真正的痛点是：**观众看不懂你在按什么**。这个工具只读不写：手柄走浏览器官方 Gamepad 接口，键盘走只监听、不拦截的系统钩子，**不会给你的游戏输入加任何东西**，也不会被反作弊找麻烦。
 
-### Installation
+---
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/applepiget/Controller2Key.git
-   cd Controller2Key
-   ```
+## 三步上播
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+1. **连手柄**：USB 或蓝牙连上，随便按一下任意键。程序顶部变绿显示「手柄已连接」。
+2. **选方案**：「按键方案」页里选手柄方案（`NBA2KOL2 · 手柄`）或键盘方案（`2KOL 预设` / `2K17 预设`）。
+3. **开浮窗**：「直播浮窗」页点「开启浮窗」。浮窗是独立窗口，浮在游戏上面，鼠标穿透开着，不挡你操作。
 
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
+浮窗里能调：缩放、背景（透明／纯黑／绿幕）、显示手柄／键盘／动作播报、主题色。全部自动保存。
 
-4. Open your browser and navigate to `http://localhost:5173`.
+---
 
-## Usage
+## 放进 OBS
 
-1. **Connect your Controller**: Press any button on your gamepad to wake it up. The status indicator should turn green and show your controller's ID.
-2. **View Mappings**: The default mapping is loaded automatically. You will see green badges on the virtual keyboard indicating which controller button triggers which key.
-3. **Import Custom Mapping**:
-   - Click the **"📂 Import Mapping JSON"** button in the header.
-   - Select a valid `.json` file containing your custom mapping configuration.
+两种方式，推荐第二种：
 
-## Custom Mapping Format
+| 方式 | 怎么做 | 适合 |
+| --- | --- | --- |
+| OBS 浏览器源（推荐） | 添加来源 → 浏览器 → 粘贴程序里显示的 `http://127.0.0.1:17800/#overlay` → 勾「允许透明」 | 背景真透明，全屏游戏也不怕抓不到 |
+| 窗口捕获 | 添加来源 → 窗口捕获 → 选 `Controller2Key` 浮窗 | 简单，但透明窗口可能抓到黑底；背景切「绿幕」+ 色度键最稳 |
 
-You can create your own mapping file (e.g., `my-config.json`). The structure should be:
+---
 
-```json
-{
-  "buttons": {
-    "0": "Space",      // Button 0 (A) -> Spacebar
-    "1": "ShiftLeft",  // Button 1 (B) -> Left Shift
-    "12": "ArrowUp"    // D-Pad Up -> Arrow Up
-    // ... map other buttons by index
-  },
-  "axes": {
-    "0": {
-      "negative": "KeyA", // Left Stick Left -> A
-      "positive": "KeyD"  // Left Stick Right -> D
-    },
-    "1": {
-      "negative": "KeyW", // Left Stick Up -> W
-      "positive": "KeyS"  // Left Stick Down -> S
-    }
-  }
-}
+## 快捷键
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Ctrl + Shift + F` | 显示 / 隐藏浮窗 |
+| `Ctrl + Shift + L` | 锁定 / 解锁鼠标穿透（要拖动浮窗时先解锁） |
+
+托盘图标右键也有同样的菜单。
+
+---
+
+## 按键方案
+
+内置：
+
+- `NBA2KOL2 · 手柄（Xbox 标准）`：手柄键 → 游戏动作（传球/假传/投篮/上篮/背身/冲刺/战术…），以游戏内手柄设置为准，可逐条改
+- `NBA2KOL2 · 键盘「2KOL 预设」`：方向键移动 + S 传球 / D 投篮 / A 篮板 / Shift 加速
+- `NBA2KOL2 · 键盘「2K17 预设」`：WASD 移动 + 空格传球 + 小键盘投篮
+- `通用手柄（其他游戏）`
+
+改法：点表格里「输入」那一格 → 程序进入学习状态 → 按手柄键 / 键盘键，立刻绑定。动作名直接改文字。
+
+方案可以导出成 JSON 分享给粉丝，也能导入别人的。
+
+---
+
+## 从源码构建
+
+```powershell
+npm install
+npm test              # 39 个单元测试（Vitest）
+npm run test:server   # 8 项本地服务集成测试（真实起 17800 端口）
+npm run test:all      # 上面两个一起跑
+npm run build         # 渲染层
+npm run native        # 编译 KeyHook.exe（用 Windows 自带的 csc，无需装 VS）
+npm run dist          # 打出 portable exe（release/ 目录）
 ```
 
-## Tech Stack
+详细评测与后续规划见 [`docs/项目完善说明.md`](docs/项目完善说明.md)、[`docs/测试报告.md`](docs/测试报告.md)。
 
-- **React**: UI Library
-- **TypeScript**: Type safety
-- **Vite**: Build tool
-- **HTML5 Gamepad API**: Controller input handling
+技术栈：Electron + React + TypeScript + Vite；键盘监听是一个 6KB 的 C# 小工具（`native/KeyHook.cs`，WH_KEYBOARD_LL，只读不写）。
 
-## License
+目录：
 
-MIT
+```
+electron/      主进程：窗口、浮窗、托盘、快捷键、本地服务、钩子管理
+src/lib/       纯逻辑：键位映射、手柄解析、方案预设（有单测）
+src/pages/     控制台 / 浮窗两个界面
+native/        KeyHook.cs 源码与编译产物
+tests/         单元测试 + 本地服务集成测试
+```
+
+---
+
+## 常见问题
+
+**双击 exe 跳出"Windows 已保护你的电脑"？**
+程序没有买代码签名证书，SmartScreen 对新软件都会拦一次：点「更多信息」→「仍要运行」即可，之后不再提示。个别杀软会对"键盘监听"敏感，加信任就行——它只监听、不回放。
+
+**手柄连上了但界面没反应？**
+先按一下手柄任意键（浏览器要在收到一次输入后才会点亮手柄）；再不行就拔插一次，或确认手柄处于 Xbox 模式。
+
+**键盘模式按了不亮？**
+顶部看「键盘监听中」是否亮着；「设置 → 采集方式」要选「键盘」或「两者都要」。默认是「手柄」模式，不会启动键盘钩子。
+
+**OBS 抓不到 / 抓到黑底？**
+用「OBS 浏览器源」；或者把背景切「绿幕」，窗口捕获后加色度键。
+
+**会不会影响游戏判定？**
+不会。手柄模式只读 Gamepad API；键盘模式只监听按键事件，不注入、不拦截、不模拟。
+
+**多开 / 多手柄？**
+程序单实例。设置里可以选「第 1~4 个」手柄。
