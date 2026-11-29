@@ -23,6 +23,11 @@ export function Overlay() {
     document.title = 'Controller2Key 浮窗 · 窗口捕获选这个';
   }, []);
 
+  // 主题色要落到 <html> 上，整页（包括浮窗里的卡片、键盘、播报）才会一起换色
+  useEffect(() => {
+    document.documentElement.dataset.accent = settings.accent;
+  }, [settings.accent]);
+
   // 浮窗尺寸跟随内容：拖动缩放滑块时窗口会自动变大变小
   useEffect(() => {
     if (!bridge.desktop) return;
@@ -57,7 +62,7 @@ export function Overlay() {
   return (
     <div
       ref={rootRef}
-      className="overlay-root"
+      className={`overlay-root ${settings.locked ? 'locked' : 'draggable'}`}
       data-accent={settings.accent}
       data-bg={settings.bg}
       style={{
@@ -65,29 +70,37 @@ export function Overlay() {
         fontSize: `${settings.scale * 16}px`,
       }}
     >
-      <div className="overlay-drag" aria-hidden />
-      {showPad && (
-        <div className="overlay-card">
-          <PadView pad={pad} />
+      {/* 解锁穿透后整块浮窗都能拖；锁定时这一条会隐藏，留给观众看的画面更干净 */}
+      {!settings.locked && (
+        <div className="overlay-dragbar" title="按住这里拖动浮窗">
+          ⠿ 按住拖动 · Ctrl+Shift+L 锁定
         </div>
       )}
-      {showKeyboard && (
-        <div className="overlay-card">
-          <KeyboardView
-            preset={preset}
-            activeKeys={displayKeys}
-            showActionName={settings.showActionNameOnKey}
-            showNumpad
+      {!settings.locked && <div className="overlay-drag" aria-hidden />}
+      <div className="overlay-row">
+        {showPad && (
+          <div className="overlay-card">
+            <PadView pad={pad} />
+          </div>
+        )}
+        {showKeyboard && (
+          <div className="overlay-card">
+            <KeyboardView
+              preset={preset}
+              activeKeys={displayKeys}
+              showActionName={settings.showActionNameOnKey}
+              showNumpad
+            />
+          </div>
+        )}
+        {settings.showActions && (
+          <ActionTicker
+            items={history}
+            connected={pad.connected || keys.size > 0}
+            family={pad.connected ? padFamily(pad.id) : undefined}
           />
-        </div>
-      )}
-      {settings.showActions && (
-        <ActionTicker
-          items={history}
-          connected={pad.connected || keys.size > 0}
-          family={pad.connected ? padFamily(pad.id) : undefined}
-        />
-      )}
+        )}
+      </div>
     </div>
   );
 }

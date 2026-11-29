@@ -20,6 +20,7 @@ export interface Bridge {
   toggleOverlay(): void;
   setLocked(locked: boolean): void;
   resizeOverlay(width: number, height: number): void;
+  resetOverlay(): void;
   openInBrowser(): void;
   quit(): void;
 }
@@ -61,6 +62,7 @@ function createDesktopBridge(): Bridge {
     toggleOverlay: () => void api.invoke('overlay:toggle'),
     setLocked: (locked) => void api.invoke('overlay:locked', locked),
     resizeOverlay: (width, height) => void api.invoke('overlay:resize', { width, height }),
+    resetOverlay: () => void api.invoke('overlay:reset'),
     openInBrowser: () => void api.invoke('app:open-overlay-browser'),
     quit: () => void api.invoke('app:quit'),
   };
@@ -134,6 +136,7 @@ function createWebBridge(): Bridge {
     toggleOverlay: () => window.open(`${window.location.pathname}#overlay`, 'c2k-overlay'),
     setLocked: () => undefined,
     resizeOverlay: () => undefined,
+    resetOverlay: () => undefined,
     openInBrowser: () => undefined,
     quit: () => window.close(),
   };

@@ -706,11 +706,22 @@ input {
 /* ============ 浮窗 ============ */
 .overlay-root {
   display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
   padding: 0.5rem 0.6rem;
   border-radius: 1rem;
   position: relative;
+}
+
+.overlay-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.overlay-root.locked .overlay-row {
+  gap: 0.55rem;
 }
 
 .overlay-root[data-bg='transparent'],
@@ -733,10 +744,39 @@ input {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.5), transparent 70%);
 }
 
+/* 解锁穿透后的拖动条：整块浮窗都能按住拖 */
+.overlay-dragbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  height: 1.35rem;
+  padding: 0 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: move;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.overlay-root.draggable {
+  -webkit-app-region: drag;
+}
+
+.overlay-root.draggable .overlay-card,
+.overlay-root.draggable .ticker {
+  -webkit-app-region: drag;
+}
+
 .overlay-card {
   border-radius: 0.9rem;
   padding: 0.4rem 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--accent-soft);
   background: rgba(9, 11, 17, 0.78);
   box-shadow: 0 0.5rem 1.6rem rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(6px);
@@ -966,7 +1006,8 @@ input {
 
 /* 设备名：告诉主播现在认到的是哪个手柄（Xbox / Switch / 其他） */
 .pad-device {
-  fill: rgba(255, 255, 255, 0.5);
+  fill: var(--accent);
+  opacity: 0.75;
   font-size: 10.5px;
   letter-spacing: 0.04em;
   text-anchor: middle;

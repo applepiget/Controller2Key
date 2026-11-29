@@ -38,6 +38,11 @@ export function Console() {
     return bridge.onStatus(setStatus);
   }, []);
 
+  // 主题色统一挂到 <html>，控制台和浮窗共用一套变量
+  useEffect(() => {
+    document.documentElement.dataset.accent = settings.accent;
+  }, [settings.accent]);
+
   const presets = useMemo(() => allPresets(settings.customPresets), [settings.customPresets]);
   const preset = findPreset(presets, settings.presetId);
   const isBuiltin = BUILTIN_PRESETS.some((p) => p.id === preset?.id);
@@ -196,7 +201,14 @@ export function Console() {
                   <button type="button" className="btn ghost" onClick={() => bridge.openInBrowser()}>
                     浏览器打开
                   </button>
+                  <button type="button" className="btn ghost" onClick={() => bridge.resetOverlay()}>
+                    回到右下角
+                  </button>
                 </div>
+                <p className="hint">
+                  浮窗被拖到屏幕外、或者换了分辨率看不见了，点「回到右下角」即可找回。要拖动浮窗：先关掉下面的「鼠标穿透」（或按 Ctrl+Shift+L），
+                  浮窗顶部会出现一条虚线拖动条，按住它拖到想要的位置，再重新打开穿透。
+                </p>
                 <Switch
                   label="鼠标穿透（推荐开）"
                   tip="开启后鼠标点不到浮窗，完全不会影响你打球"

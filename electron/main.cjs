@@ -174,7 +174,7 @@ async function captureShots() {
     await save(mainWin, `console-${tabs[i]}.png`);
   }
 
-  applyPatch({ bg: 'black', inputSource: 'pad', showPad: true, showKeyboard: false, showActions: true, scale: 1, locked: false });
+  applyPatch({ bg: 'black', inputSource: 'pad', showPad: true, showKeyboard: false, showActions: true, scale: 1, locked: true });
   createOverlayWindow();
   await wait(1200);
   if (overlayWin) await save(overlayWin, 'overlay-pad.png');
@@ -200,6 +200,13 @@ async function captureShots() {
   await injectFakePad(switchId, true);
   await wait(900);
   if (overlayWin) await save(overlayWin, 'overlay-switch.png');
+
+  // 解锁穿透后的拖动条：整块浮窗可拖，顶部出现虚线提示
+  applyPatch({ locked: false });
+  recreateOverlayWindow();
+  await wait(900);
+  if (overlayWin) await save(overlayWin, 'overlay-drag.png');
+  applyPatch({ locked: true });
 
   applyPatch(original);
   console.log('[shot] done');
@@ -235,6 +242,20 @@ async function injectFakePad(id, pressed = true) {
   })()`);
 }
 
+/** 把窗口框裁进当前显示器工作区，保证浮窗不会跑到屏幕外面去 */
+function clampToWorkArea(bounds) {
+  const display = screen.getDisplayMatching(bounds) || screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(bounds.width, area.width);
+  const height = Math.min(bounds.height, area.height);
+  return {
+    width,
+    height,
+    x: Math.round(Math.min(Math.max(bounds.x, area.x), area.x + area.width - width)),
+    y: Math.round(Math.min(Math.max(bounds.y, area.y), area.y + area.height - height)),
+  };
+}
+
 function defaultOverlayBounds() {
   const area = screen.getPrimaryDisplay().workArea;
   return {
@@ -247,7 +268,7 @@ function defaultOverlayBounds() {
 
 function createOverlayWindow() {
   if (overlayWin) return overlayWin;
-  const bounds = state.settings.overlayBounds || defaultOverlayBounds();
+  const bounds = clampToWorkArea(state.settings.overlayBounds || defaultOverlayBounds());
   const transparent = state.settings.bg === 'transparent';
 
   overlayWin = new BrowserWindow({
@@ -290,7 +311,7 @@ function createOverlayWindow() {
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       if (!overlayWin) return;
-      state.settings.overlayBounds = overlayWin.getBounds();
+      state.settings.overlayBounds = clampToWorkArea(overlayWin.getBounds());
       store.save(state.settings);
     }, 400);
   });
@@ -364,8 +385,18 @@ function buildTrayMenu() {
       click: () => (overlayWin ? destroyOverlayWindow() : createOverlayWindow()),
     },
     {
-      label: state.settings.locked ? '解锁鼠标穿透' : '锁定鼠标穿透',
+      label: state.settings.locked ? '解锁鼠标穿透（解锁后才能拖动浮窗）' : '锁定鼠标穿透',
       click: () => applyPatch({ locked: !state.settings.locked }),
+    },
+    {
+      label: '浮窗回到右下角',
+      click: () => {
+        if (!overlayWin || overlayWin.isDestroyed()) return;
+        const bounds = clampToWorkArea(defaultOverlayBounds());
+        overlayWin.setBounds(bounds);
+        state.settings.overlayBounds = bounds;
+        store.save(state.settings);
+      },
     },
     { type: 'separator' },
     { label: '退出', click: () => app.quit() },
@@ -442,7 +473,19 @@ function registerIpc() {
     const height = Math.max(60, Math.round(size.height || 0));
     const bounds = overlayWin.getBounds();
     if (Math.abs(bounds.width - width) < 2 && Math.abs(bounds.height - height) < 2) return true;
-    overlayWin.setBounds({ x: bounds.x, y: bounds.y, width, height });
+    // 内容变宽/变高时往左、往上撑，保证整块浮窗留在屏幕里，别把键盘挤出屏幕
+    const next = clampToWorkArea({ x: bounds.x, y: bounds.y, width, height });
+    overlayWin.setBounds(next);
+    state.settings.overlayBounds = next;
+    store.save(state.settings);
+    return true;
+  });
+  ipcMain.handle('overlay:reset', () => {
+    if (!overlayWin || overlayWin.isDestroyed()) return false;
+    const bounds = clampToWorkArea(defaultOverlayBounds());
+    overlayWin.setBounds(bounds);
+    state.settings.overlayBounds = bounds;
+    store.save(state.settings);
     return true;
   });
   ipcMain.handle('app:open-overlay-browser', () => {
@@ -498,3 +541,4 @@ if (!singleInstance) {
     if (server) server.close();
   });
 }
+
