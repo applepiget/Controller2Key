@@ -8,6 +8,8 @@ const { createLocalServer } = require('./server.cjs');
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const SMOKE = process.argv.includes('--smoke');
 const SHOT = process.argv.includes('--shot');
+/** 调试用：启动即开浮窗，方便排查窗口捕获 / 截图 */
+const OVERLAY_ARG = process.argv.includes('--overlay');
 
 const DEFAULT_SETTINGS = {
   version: 1,
@@ -474,6 +476,7 @@ if (!singleInstance) {
     createTray();
     registerShortcuts();
     if (state.settings.inputSource !== 'pad') startHook();
+    if (OVERLAY_ARG) createOverlayWindow();
 
     server = createLocalServer({
       distDir: DIST_DIR,

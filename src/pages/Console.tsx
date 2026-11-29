@@ -277,6 +277,10 @@ export function Console() {
                 <p className="hint">
                   OBS 添加来源 → 浏览器 → 粘贴上面的地址 → 宽高随便填（比如 1400x320），勾选「允许透明」。这样背景是真的透明，不用调色度键。
                 </p>
+                <p className="hint">
+                  一定要用窗口捕获的话：OBS 里选标题带「Controller2Key 浮窗」的那个窗口（控制台那个同名窗口不是浮窗），
+                  捕获方式选「Windows 10 (1903 and up)」，并且把背景从「透明」改成「黑底」或「绿幕」——透明窗口在窗口捕获里通常是全黑。
+                </p>
               </div>
             </div>
           </section>

@@ -18,6 +18,11 @@ export function Overlay() {
   const { pad, preset, displayKeys, history, keys } = useOverlayState(settings);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  // 窗口标题要和控制台区分开，否则 OBS「窗口捕获」列表里两个同名窗口分不清
+  useEffect(() => {
+    document.title = 'Controller2Key 浮窗 · 窗口捕获选这个';
+  }, []);
+
   // 浮窗尺寸跟随内容：拖动缩放滑块时窗口会自动变大变小
   useEffect(() => {
     if (!bridge.desktop) return;
