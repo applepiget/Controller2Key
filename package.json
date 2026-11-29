@@ -1,7 +1,7 @@
 {
   "name": "controller2key",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Controller2Key - NBA2KOL2 直播操作显示浮窗",
   "author": "applepiget",
   "type": "module",

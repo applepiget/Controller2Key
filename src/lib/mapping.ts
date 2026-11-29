@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   locked: true,
   alwaysOnTop: true,
   padIndex: 0,
+  equivPresetId: 'nbakol2-key-ol',
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -48,6 +49,7 @@ export function normalizeSettings(raw: Partial<Settings> | null | undefined): Se
   base.bg = pickEnum(raw.bg, ['transparent', 'black', 'chroma'] as const, base.bg);
   base.accent = pickEnum(raw.accent, ['orange', 'cyan', 'violet'] as const, base.accent);
   base.padIndex = typeof raw.padIndex === 'number' ? clamp(Math.round(raw.padIndex), 0, 3) : base.padIndex;
+  base.equivPresetId = typeof raw.equivPresetId === 'string' ? raw.equivPresetId : base.equivPresetId;
   return base;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ActionTicker } from '../components/ActionTicker';
+import { padFamily } from '../lib/padFamily';
 import { KeyboardView } from '../components/KeyboardView';
 import { PadView } from '../components/PadView';
 import { useOverlayState } from '../hooks/useOverlayState';
@@ -45,7 +46,8 @@ export function Overlay() {
   }, [ready, settings.scale, settings.showPad, settings.showKeyboard, settings.showActions, settings.inputSource]);
 
   const showPad = settings.showPad && settings.inputSource !== 'keyboard';
-  const showKeyboard = settings.showKeyboard && settings.inputSource !== 'pad';
+  // 手柄模式下也可以开键盘：这就是「教学模式」——手柄亮的同时点亮键盘等效键
+  const showKeyboard = settings.showKeyboard;
 
   return (
     <div
@@ -74,7 +76,13 @@ export function Overlay() {
           />
         </div>
       )}
-      {settings.showActions && <ActionTicker items={history} connected={pad.connected || keys.size > 0} />}
+      {settings.showActions && (
+        <ActionTicker
+          items={history}
+          connected={pad.connected || keys.size > 0}
+          family={pad.connected ? padFamily(pad.id) : undefined}
+        />
+      )}
     </div>
   );
 }

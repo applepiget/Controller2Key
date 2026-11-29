@@ -44,6 +44,10 @@ export interface Settings {
   alwaysOnTop: boolean;
   /** 手柄序号，多手柄时为 0 */
   padIndex: number;
+  /**
+   * 手柄方案用哪套键盘键位做「等效键」对照，供用键盘的观众学习；空字符串表示不显示。
+   */
+  equivPresetId: string;
 }
 
 export interface KeyEventPayload {

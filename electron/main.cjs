@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
   locked: true,
   alwaysOnTop: true,
   padIndex: 0,
+  equivPresetId: 'nbakol2-key-ol',
   overlayBounds: null,
 };
 
@@ -181,9 +182,55 @@ async function captureShots() {
   await wait(1200);
   if (overlayWin) await save(overlayWin, 'overlay-keyboard.png');
 
+  // 教学模式：手柄 + 键盘同屏，并伪造一个按下 A / X 的手柄，验证等效键联动
+  applyPatch({ bg: 'black', inputSource: 'pad', showPad: true, showKeyboard: true, showActions: true });
+  recreateOverlayWindow();
+  await wait(900);
+  const fakeId = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
+  await injectFakePad(fakeId);
+  await wait(1000);
+  if (overlayWin) await save(overlayWin, 'overlay-teach.png');
+
+  // Switch 手柄：验证 BAYX 错位标签、L/R/ZL/ZR、设备名
+  const switchId = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
+  await injectFakePad(switchId, false);
+  await wait(120);
+  await injectFakePad(switchId, true);
+  await wait(900);
+  if (overlayWin) await save(overlayWin, 'overlay-switch.png');
+
   applyPatch(original);
   console.log('[shot] done');
   app.quit();
+}
+
+async function injectFakePad(id, pressed = true) {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  const payload = JSON.stringify(id);
+  await overlayWin.webContents.executeJavaScript(`(() => {
+    const id = ${payload};
+    const down = ${pressed ? 'true' : 'false'};
+    const on = (i) => down && (i === 0 || i === 2);
+    const buttons = Array.from({ length: 17 }, (_, i) => ({
+      pressed: on(i),
+      value: on(i) ? 1 : 0,
+      touched: false,
+    }));
+    window.__c2kFakePad = {
+      connected: true,
+      id,
+      index: 0,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons,
+      timestamp: performance.now(),
+    };
+    if (!window.__c2kFakePadHooked) {
+      navigator.getGamepads = () => [window.__c2kFakePad, null, null, null];
+      window.__c2kFakePadHooked = true;
+    }
+    return true;
+  })()`);
 }
 
 function defaultOverlayBounds() {

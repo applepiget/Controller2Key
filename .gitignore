@@ -13,3 +13,5 @@ e2e.err
 kb.out
 kb.err
 .DS_Store
+
+.commitmsg.txt

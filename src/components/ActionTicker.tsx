@@ -1,11 +1,20 @@
+import { keyLabel } from '../lib/keycodes';
+import { describeBind } from '../lib/pad';
+import { familyBindLabel, type PadFamily } from '../lib/padFamily';
 import type { ActionItem } from '../hooks/useActionHistory';
 
 interface Props {
   items: ActionItem[];
   connected: boolean;
+  family?: PadFamily;
 }
 
-export function ActionTicker({ items, connected }: Props) {
+const fromLabel = (item: ActionItem, family?: PadFamily) => {
+  if (item.id.startsWith('key:')) return keyLabel(item.id.slice(4));
+  return (family && familyBindLabel(item.id, family)) || describeBind(item.id);
+};
+
+export function ActionTicker({ items, connected, family }: Props) {
   return (
     <div className="ticker">
       {items.length === 0 ? (
@@ -13,7 +22,14 @@ export function ActionTicker({ items, connected }: Props) {
       ) : (
         items.map((item, index) => (
           <div key={item.id} className={`ticker-item ${index === 0 ? 'latest' : ''}`}>
-            {item.action}
+            <span className="tk-from">{fromLabel(item, family)}</span>
+            {item.hintKey && item.source !== 'keyboard' && (
+              <>
+                <span className="tk-arrow">▸</span>
+                <span className="tk-key">{keyLabel(item.hintKey)}</span>
+              </>
+            )}
+            <span className="tk-action">{item.action}</span>
           </div>
         ))
       )}

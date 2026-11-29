@@ -248,6 +248,16 @@ export function Console() {
                   checked={settings.showActions}
                   onChange={(v) => patch({ showActions: v })}
                 />
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => patch({ showPad: true, showKeyboard: true, showActions: true })}
+                >
+                  {settings.showPad && settings.showKeyboard ? '教学模式已开启（手柄 + 键盘对照）' : '一键开启教学模式（手柄 + 键盘对照）'}
+                </button>
+                <span className="hint" style={{ display: 'block', marginTop: '0.4rem' }}>
+                  教学模式：手柄按下的同时，把键盘上的等效键一起点亮，观众里用键盘玩的人能直接照着学。只做显示，不会影响游戏输入。
+                </span>
               </div>
 
               <div className="card">
@@ -375,6 +385,30 @@ export function Console() {
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="field">
+                <label>键盘对照（观众用的那套键位）</label>
+                <div className="segmented">
+                  {(
+                    [
+                      ['nbakol2-key-ol', '2KOL 预设'],
+                      ['nbakol2-key-2k17', '2K17 预设'],
+                      ['', '不显示'],
+                    ] as Array<[string, string]>
+                  ).map(([value, label]) => (
+                    <button
+                      key={value || 'off'}
+                      type="button"
+                      className={settings.equivPresetId === value ? 'active' : ''}
+                      onClick={() => patch({ equivPresetId: value })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <span className="hint">
+                  手柄浮窗会把每个手柄键标出它在键盘上的等效键（例如 A ▸ S 传球）。观众用哪套键位就选哪套，选「不显示」则只显示手柄。
+                </span>
               </div>
             </div>
 
