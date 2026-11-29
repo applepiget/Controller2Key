@@ -88,11 +88,11 @@ function stopHook() {
 /* ---------------- 窗口 ---------------- */
 function createMainWindow() {
   mainWin = new BrowserWindow({
-    width: 1080,
-    height: 800,
+    width: 1180,
+    height: 880,
     minWidth: 900,
     minHeight: 620,
-    backgroundColor: '#0a0c11',
+    backgroundColor: '#000000',
     title: 'Controller2Key',
     show: false,
     autoHideMenuBar: true,
@@ -119,7 +119,7 @@ function createMainWindow() {
       console.log('[smoke] main window ready');
       console.log(`[smoke] settings-file=${store.file}`);
       const cards = await mainWin.webContents
-        .executeJavaScript('document.querySelectorAll(".card").length')
+        .executeJavaScript('document.querySelectorAll(".panel").length')
         .catch(() => -1);
       createOverlayWindow();
       console.log(`[smoke] console cards=${cards}`);
@@ -541,4 +541,5 @@ if (!singleInstance) {
     if (server) server.close();
   });
 }
+
 

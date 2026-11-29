@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionTicker } from '../components/ActionTicker';
 import { padFamily } from '../lib/padFamily';
 import { KeyboardView } from '../components/KeyboardView';
 import { PadView } from '../components/PadView';
 import { useOverlayState } from '../hooks/useOverlayState';
+import { visiblePanels } from '../lib/mapping';
 import { useSettings } from '../hooks/useSettings';
 import { bridge } from '../lib/bridge';
 
@@ -17,6 +18,24 @@ export function Overlay() {
   const { settings, ready } = useSettings();
   const { pad, preset, displayKeys, history, keys } = useOverlayState(settings);
   const rootRef = useRef<HTMLDivElement>(null);
+  /** 缩放拉到很大时，整块可能比屏幕还宽：按屏幕可用区自动再压一档，保证不被裁掉 */
+  const [fit, setFit] = useState(1);
+
+  useEffect(() => {
+    if (!bridge.desktop) return;
+    const element = rootRef.current;
+    if (!element) return;
+    const timer = window.setTimeout(() => {
+      const rect = element.getBoundingClientRect();
+      const availW = window.screen.availWidth - 10;
+      const availH = window.screen.availHeight - 10;
+      if (rect.width > availW || rect.height > availH) {
+        const ratio = Math.min(availW / rect.width, availH / rect.height);
+        setFit((prev) => Math.max(0.45, prev * ratio));
+      }
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [ready, settings.scale, settings.showPad, settings.showKeyboard, settings.showActions, settings.inputSource, fit]);
 
   // 窗口标题要和控制台区分开，否则 OBS「窗口捕获」列表里两个同名窗口分不清
   useEffect(() => {
@@ -36,8 +55,10 @@ export function Overlay() {
     let timer = 0;
     let last = '';
     const report = () => {
-      const width = Math.ceil(element.scrollWidth);
-      const height = Math.ceil(element.scrollHeight);
+      // 用实际渲染后的外框尺寸：自动适配时的 zoom 也一起算进去，窗口才不会有黑边
+      const rect = element.getBoundingClientRect();
+      const width = Math.ceil(rect.width);
+      const height = Math.ceil(rect.height);
       const signature = `${width}x${height}`;
       if (signature === last) return;
       last = signature;
@@ -55,9 +76,9 @@ export function Overlay() {
     };
   }, [ready, settings.scale, settings.showPad, settings.showKeyboard, settings.showActions, settings.inputSource]);
 
-  const showPad = settings.showPad && settings.inputSource !== 'keyboard';
-  // 手柄模式下也可以开键盘：这就是「教学模式」——手柄亮的同时点亮键盘等效键
-  const showKeyboard = settings.showKeyboard;
+  const panels = visiblePanels(settings);
+  const showPad = panels.pad;
+  const showKeyboard = panels.keyboard;
 
   return (
     <div
@@ -67,8 +88,9 @@ export function Overlay() {
       data-bg={settings.bg}
       style={{
         background: BG_COLOR[settings.bg],
-        fontSize: `${settings.scale * 16}px`,
-      }}
+        '--scale': settings.scale,
+        zoom: fit,
+      } as React.CSSProperties}
     >
       {/* 解锁穿透后整块浮窗都能拖；锁定时这一条会隐藏，留给观众看的画面更干净 */}
       {!settings.locked && (
@@ -104,3 +126,5 @@ export function Overlay() {
     </div>
   );
 }
+
+

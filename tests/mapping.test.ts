@@ -8,6 +8,7 @@ import {
   removePreset,
   uniquePresetId,
   upsertPreset,
+  visiblePanels,
 } from '../src/lib/mapping';
 import { EMPTY_PAD } from '../src/lib/pad';
 import type { Bind, Preset } from '../src/lib/types';
@@ -144,5 +145,25 @@ describe('自定义方案的增删', () => {
     const list: Preset[] = [{ id: 'custom', name: 'x', kind: 'pad', desc: '', binds: [] }];
     expect(uniquePresetId(list, 'custom')).toBe('custom-2');
     expect(uniquePresetId([], 'custom')).toBe('custom');
+  });
+});
+
+describe('visiblePanels：浮窗到底画哪几块', () => {
+  const base = { inputSource: 'pad' as const, showPad: true, showKeyboard: true, equivPresetId: 'nbakol2-key-ol' };
+
+  it('手柄模式 + 键盘对照 → 手柄和键盘都显示', () => {
+    expect(visiblePanels(base)).toEqual({ pad: true, keyboard: true });
+  });
+
+  it('手柄模式 + 对照选「不显示」→ 键盘必须隐藏（映射键盘关闭的 bug）', () => {
+    expect(visiblePanels({ ...base, equivPresetId: '' })).toEqual({ pad: true, keyboard: false });
+  });
+
+  it('键盘模式 → 只显示键盘', () => {
+    expect(visiblePanels({ ...base, inputSource: 'keyboard' })).toEqual({ pad: false, keyboard: true });
+  });
+
+  it('显式关掉面板开关 → 对应面板不显示', () => {
+    expect(visiblePanels({ ...base, showPad: false, showKeyboard: false })).toEqual({ pad: false, keyboard: false });
   });
 });

@@ -118,6 +118,25 @@ export function keyboardDisplayKeys(pressedKeys: ReadonlySet<string>): Set<strin
   return new Set(pressedKeys);
 }
 
+/**
+ * 浮窗上到底显示哪几块。
+ * 键盘只在两种情况下出现：① 采集方式本身就是键盘；② 手柄模式但开了「键盘对照」。
+ * 按键对照关掉（equivPresetId 为空）就不该再显示键盘。
+ */
+export function visiblePanels(settings: {
+  inputSource: 'pad' | 'keyboard' | 'both';
+  showPad: boolean;
+  showKeyboard: boolean;
+  equivPresetId: string;
+}): { pad: boolean; keyboard: boolean } {
+  const keyboardPrimary = settings.inputSource === 'keyboard';
+  const keyboardAsContrast = settings.inputSource !== 'keyboard' && Boolean(settings.equivPresetId);
+  return {
+    pad: settings.showPad && settings.inputSource !== 'keyboard',
+    keyboard: settings.showKeyboard && (keyboardPrimary || keyboardAsContrast),
+  };
+}
+
 export function upsertPreset(list: Preset[], preset: Preset): Preset[] {
   const index = list.findIndex((p) => p.id === preset.id);
   if (index === -1) return [...list, preset];

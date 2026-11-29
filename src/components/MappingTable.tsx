@@ -105,7 +105,7 @@ export function MappingTable({ preset, pad, onChange }: Props) {
           <h3>按键映射</h3>
           <p className={capture !== null ? 'capture-hint active' : 'capture-hint'}>
             {capture === null
-              ? '点「输入」格可以现场学习：手柄方案按手柄键，键盘方案按键盘键'
+              ? ''
               : preset.kind === 'pad'
                 ? '请按手柄按键或推一下摇杆…（Esc 取消）'
                 : '请按键盘按键…（Esc 取消）'}

@@ -6,16 +6,18 @@ import { PadView } from '../components/PadView';
 import { useOverlayState } from '../hooks/useOverlayState';
 import { useSettings } from '../hooks/useSettings';
 import { bridge } from '../lib/bridge';
-import { isValidPreset, uniquePresetId, upsertPreset } from '../lib/mapping';
+import { isValidPreset, uniquePresetId, upsertPreset, visiblePanels } from '../lib/mapping';
 import { BUILTIN_PRESETS, allPresets, findPreset } from '../lib/presets';
 import type { Bind, Preset, Settings, StatusPayload } from '../lib/types';
 
 type Tab = 'overlay' | 'mapping' | 'settings' | 'help';
 
-const BG_OPTIONS: Array<{ value: Settings['bg']; label: string; tip: string }> = [
-  { value: 'transparent', label: '透明（推荐）', tip: 'OBS 用「显示器捕获」或支持透明度的窗口捕获' },
-  { value: 'black', label: '纯黑', tip: 'OBS 窗口捕获 + 亮度键/混合模式去掉黑色' },
-  { value: 'chroma', label: '绿幕', tip: 'OBS 窗口捕获 + 色度键，最稳的抠图方式' },
+const APP_VERSION = '1.1.3';
+
+const BG_OPTIONS: Array<{ value: Settings['bg']; label: string }> = [
+  { value: 'transparent', label: '透明' },
+  { value: 'black', label: '纯黑' },
+  { value: 'chroma', label: '绿幕' },
 ];
 
 export function Console() {
@@ -46,6 +48,7 @@ export function Console() {
   const presets = useMemo(() => allPresets(settings.customPresets), [settings.customPresets]);
   const preset = findPreset(presets, settings.presetId);
   const isBuiltin = BUILTIN_PRESETS.some((p) => p.id === preset?.id);
+  const panels = visiblePanels(settings);
 
   const obsUrl = status.serverPort ? `http://127.0.0.1:${status.serverPort}/#overlay` : '启动后显示';
 
@@ -116,38 +119,34 @@ export function Console() {
     });
   };
 
-  const showPad = settings.showPad && settings.inputSource !== 'keyboard';
-  const showKeyboard = settings.showKeyboard && settings.inputSource !== 'pad';
-
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="logo">C2K</span>
-          <div>
-            <strong>Controller2Key</strong>
-            <small>NBA2KOL2 直播操作显示</small>
-          </div>
+      <header className="hero">
+        <div className="hero-text">
+          <p className="eyebrow">NBA2KOL2 · 直播操作显示</p>
+          <h1>Controller2Key</h1>
         </div>
-        <div className="badges">
-          <StatusBadge ok={state.pad.connected} text={state.pad.connected ? '手柄已连接' : '未检测到手柄'} />
-          <StatusBadge ok={state.hookAlive} text={state.hookAlive ? '键盘监听中' : '键盘监听未启动'} />
-          <StatusBadge ok={status.overlayOpen} text={status.overlayOpen ? '浮窗已开启' : '浮窗已关闭'} />
+        <div className="pills">
+          <Pill on={state.pad.connected} text={state.pad.connected ? '手柄已连接' : '未连接手柄'} />
+          <Pill on={state.hookAlive} text={state.hookAlive ? '键盘监听中' : '键盘监听关'} />
+          <Pill on={status.overlayOpen} text={status.overlayOpen ? '浮窗已开' : '浮窗已关'} />
         </div>
       </header>
 
-      <nav className="tabs">
+      <nav className="tabbar" role="tablist">
         {(
           [
             ['overlay', '直播浮窗'],
             ['mapping', '按键方案'],
             ['settings', '设置'],
-            ['help', '使用帮助'],
+            ['help', '使用指南'],
           ] as Array<[Tab, string]>
         ).map(([key, label]) => (
           <button
             key={key}
             type="button"
+            role="tab"
+            aria-selected={tab === key}
             className={`tab ${tab === key ? 'active' : ''}`}
             onClick={() => setTab(key)}
           >
@@ -159,15 +158,15 @@ export function Console() {
       <main className="content">
         {tab === 'overlay' && (
           <section className="grid-2">
-            <div className="card preview-card">
-              <div className="card-head">
+            <div className="stack">
+            <div className="panel">
+              <div className="panel-head">
                 <h2>实时预览</h2>
-                <span className="hint">拖动右侧控件，浮窗会同步变化</span>
               </div>
               <div className="preview-stage" data-bg={settings.bg} data-accent={settings.accent}>
-                <div className="preview-inner" style={{ fontSize: `${settings.scale * 10}px` }}>
-                  {showPad && <PadView pad={state.pad} compact />}
-                  {showKeyboard && (
+                <div className="preview-inner">
+                  {panels.pad && <PadView pad={state.pad} compact />}
+                  {panels.keyboard && (
                     <KeyboardView
                       preset={state.preset}
                       activeKeys={state.displayKeys}
@@ -180,17 +179,27 @@ export function Console() {
                   )}
                 </div>
               </div>
-              <p className="hint">
-                预览只用于调样式。真正上播用「开启浮窗」——浮窗是独立窗口，可拖到任意位置、鼠标穿透，不挡你操作。
-              </p>
+            </div>
+
+            <div className="panel">
+              <div className="panel-head">
+                <h2>OBS 浏览器源</h2>
+              </div>
+              <div className="copy-row">
+                <code>{obsUrl}</code>
+                <button type="button" className="btn small" onClick={() => navigator.clipboard?.writeText(obsUrl)}>
+                  复制
+                </button>
+              </div>
+            </div>
             </div>
 
             <div className="stack">
-              <div className="card">
-                <div className="card-head">
+              <div className="panel">
+                <div className="panel-head">
                   <h2>浮窗控制</h2>
                 </div>
-                <div className="btn-row">
+                <div className="btn-row wrap">
                   <button
                     type="button"
                     className="btn primary"
@@ -198,101 +207,56 @@ export function Console() {
                   >
                     {status.overlayOpen ? '关闭浮窗' : '开启浮窗'}
                   </button>
-                  <button type="button" className="btn ghost" onClick={() => bridge.openInBrowser()}>
+                  <button type="button" className="btn" onClick={() => bridge.openInBrowser()}>
                     浏览器打开
                   </button>
-                  <button type="button" className="btn ghost" onClick={() => bridge.resetOverlay()}>
+                  <button type="button" className="btn" onClick={() => bridge.resetOverlay()}>
                     回到右下角
                   </button>
                 </div>
-                <p className="hint">
-                  浮窗被拖到屏幕外、或者换了分辨率看不见了，点「回到右下角」即可找回。要拖动浮窗：先关掉下面的「鼠标穿透」（或按 Ctrl+Shift+L），
-                  浮窗顶部会出现一条虚线拖动条，按住它拖到想要的位置，再重新打开穿透。
-                </p>
-                <Switch
-                  label="鼠标穿透（推荐开）"
-                  tip="开启后鼠标点不到浮窗，完全不会影响你打球"
-                  checked={settings.locked}
-                  onChange={(v) => {
-                    patch({ locked: v });
-                    bridge.setLocked(v);
-                  }}
-                />
-                <Switch
-                  label="始终置顶"
-                  tip="浮窗永远压在游戏画面上"
-                  checked={settings.alwaysOnTop}
-                  onChange={(v) => patch({ alwaysOnTop: v })}
-                />
-                <Slider
-                  label={`缩放 ${Math.round(settings.scale * 100)}%`}
-                  min={0.6}
-                  max={2.2}
-                  step={0.05}
-                  value={settings.scale}
-                  onChange={(v) => patch({ scale: v })}
-                />
-                <div className="field">
-                  <label>背景</label>
-                  <div className="segmented">
-                    {BG_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={settings.bg === option.value ? 'active' : ''}
-                        onClick={() => patch({ bg: option.value })}
-                        title={option.tip}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="hint">{BG_OPTIONS.find((o) => o.value === settings.bg)?.tip}</span>
+                <div className="rowset">
+                  <Row label="鼠标穿透">
+                    <Switch checked={settings.locked} onChange={(v) => {
+                      patch({ locked: v });
+                      bridge.setLocked(v);
+                    }} />
+                  </Row>
+                  <Row label="始终置顶">
+                    <Switch checked={settings.alwaysOnTop} onChange={(v) => patch({ alwaysOnTop: v })} />
+                  </Row>
+                  <Row label="显示手柄">
+                    <Switch checked={settings.showPad} onChange={(v) => patch({ showPad: v })} />
+                  </Row>
+                  <Row label="显示键盘">
+                    <Switch checked={settings.showKeyboard} onChange={(v) => patch({ showKeyboard: v })} />
+                  </Row>
+                  <Row label="显示动作播报">
+                    <Switch checked={settings.showActions} onChange={(v) => patch({ showActions: v })} />
+                  </Row>
+                  <Row label={`缩放 ${Math.round(settings.scale * 100)}%`}>
+                    <RangeInput min={0.6} max={2.2} step={0.05} value={settings.scale} onChange={(v) => patch({ scale: v })} />
+                  </Row>
+                  <Row label="背景">
+                    <Segmented
+                      items={BG_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                      value={settings.bg}
+                      onChange={(v) => patch({ bg: v })}
+                    />
+                  </Row>
                 </div>
-                <Switch label="显示手柄" checked={settings.showPad} onChange={(v) => patch({ showPad: v })} />
-                <Switch
-                  label="显示键盘"
-                  checked={settings.showKeyboard}
-                  onChange={(v) => patch({ showKeyboard: v })}
-                />
-                <Switch
-                  label="显示动作播报"
-                  checked={settings.showActions}
-                  onChange={(v) => patch({ showActions: v })}
-                />
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={() => patch({ showPad: true, showKeyboard: true, showActions: true })}
-                >
-                  {settings.showPad && settings.showKeyboard ? '教学模式已开启（手柄 + 键盘对照）' : '一键开启教学模式（手柄 + 键盘对照）'}
-                </button>
-                <span className="hint" style={{ display: 'block', marginTop: '0.4rem' }}>
-                  教学模式：手柄按下的同时，把键盘上的等效键一起点亮，观众里用键盘玩的人能直接照着学。只做显示，不会影响游戏输入。
-                </span>
-              </div>
-
-              <div className="card">
-                <div className="card-head">
-                  <h2>OBS 浏览器源（比窗口捕获更省事）</h2>
-                </div>
-                <div className="copy-row">
-                  <code>{obsUrl}</code>
+                <div className="panel-foot">
                   <button
                     type="button"
-                    className="btn ghost"
-                    onClick={() => navigator.clipboard?.writeText(obsUrl)}
+                    className="btn"
+                    onClick={() =>
+                      settings.showPad && settings.showKeyboard
+                        ? patch({ showKeyboard: false })
+                        : patch({ showPad: true, showKeyboard: true, showActions: true })
+                    }
                   >
-                    复制
+                    {settings.showPad && settings.showKeyboard ? '关闭教学模式（只留手柄）' : '开启教学模式（手柄 + 键盘对照）'}
                   </button>
                 </div>
-                <p className="hint">
-                  OBS 添加来源 → 浏览器 → 粘贴上面的地址 → 宽高随便填（比如 1400x320），勾选「允许透明」。这样背景是真的透明，不用调色度键。
-                </p>
-                <p className="hint">
-                  一定要用窗口捕获的话：OBS 里选标题带「Controller2Key 浮窗」的那个窗口（控制台那个同名窗口不是浮窗），
-                  捕获方式选「Windows 10 (1903 and up)」，并且把背景从「透明」改成「黑底」或「绿幕」——透明窗口在窗口捕获里通常是全黑。
-                </p>
               </div>
             </div>
           </section>
@@ -300,17 +264,18 @@ export function Console() {
 
         {tab === 'mapping' && preset && (
           <section className="stack">
-            <div className="card">
-              <div className="card-head">
+            <div className="panel">
+              <div className="panel-head">
                 <h2>选择方案</h2>
-                <span className="hint">手柄玩选「手柄」，键盘玩选「键盘」</span>
               </div>
               <div className="preset-grid">
                 {presets.map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    className={`preset-card ${item.id === preset.id ? 'active' : ''} ${BUILTIN_PRESETS.some((p) => p.id === item.id) ? '' : 'custom'}`}
+                    className={`preset-card ${item.id === preset.id ? 'active' : ''} ${
+                      BUILTIN_PRESETS.some((p) => p.id === item.id) ? '' : 'custom'
+                    }`}
                     onClick={() => selectPreset(item)}
                   >
                     <span className="preset-kind">{item.kind === 'pad' ? '手柄' : '键盘'}</span>
@@ -319,8 +284,8 @@ export function Console() {
                   </button>
                 ))}
               </div>
-              <div className="btn-row">
-                <label className="btn ghost file-btn">
+              <div className="btn-row wrap panel-foot">
+                <label className="btn file-btn">
                   导入方案
                   <input
                     type="file"
@@ -332,18 +297,18 @@ export function Console() {
                     }}
                   />
                 </label>
-                <button type="button" className="btn ghost" onClick={exportPreset}>
+                <button type="button" className="btn" onClick={exportPreset}>
                   导出当前方案
                 </button>
                 {!isBuiltin && (
-                  <button type="button" className="btn ghost danger" onClick={deleteCurrent}>
+                  <button type="button" className="btn danger" onClick={deleteCurrent}>
                     删除当前方案
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="card">
+            <div className="panel">
               <MappingTable preset={preset} pad={state.pad} onChange={saveBinds} />
             </div>
           </section>
@@ -351,127 +316,91 @@ export function Console() {
 
         {tab === 'settings' && (
           <section className="grid-2">
-            <div className="card">
-              <div className="card-head">
+            <div className="panel">
+              <div className="panel-head">
                 <h2>输入</h2>
               </div>
-              <div className="field">
-                <label>采集方式</label>
-                <div className="segmented">
-                  {(
-                    [
-                      ['pad', '手柄'],
-                      ['keyboard', '键盘'],
-                      ['both', '两者都要'],
-                    ] as Array<[Settings['inputSource'], string]>
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={settings.inputSource === value ? 'active' : ''}
-                      onClick={() => patch({ inputSource: value })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <span className="hint">
-                  键盘模式会调起 Windows 全局键盘钩子，游戏在后台也能读到按键；如果游戏有反作弊冲突，就只用「手柄」模式（手柄是浏览器原生读取，不碰系统）。
-                </span>
-              </div>
-              <Slider
-                label={`摇杆死区 ${(settings.deadzone * 100).toFixed(0)}%`}
-                min={0.02}
-                max={0.45}
-                step={0.01}
-                value={settings.deadzone}
-                onChange={(v) => patch({ deadzone: v })}
-              />
-              <div className="field">
-                <label>手柄序号</label>
-                <div className="segmented">
-                  {[0, 1, 2, 3].map((index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      className={settings.padIndex === index ? 'active' : ''}
-                      onClick={() => patch({ padIndex: index })}
-                    >
-                      第 {index + 1} 个
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="field">
-                <label>键盘对照（观众用的那套键位）</label>
-                <div className="segmented">
-                  {(
-                    [
-                      ['nbakol2-key-ol', '2KOL 预设'],
-                      ['nbakol2-key-2k17', '2K17 预设'],
-                      ['', '不显示'],
-                    ] as Array<[string, string]>
-                  ).map(([value, label]) => (
-                    <button
-                      key={value || 'off'}
-                      type="button"
-                      className={settings.equivPresetId === value ? 'active' : ''}
-                      onClick={() => patch({ equivPresetId: value })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <span className="hint">
-                  手柄浮窗会把每个手柄键标出它在键盘上的等效键（例如 A ▸ S 传球）。观众用哪套键位就选哪套，选「不显示」则只显示手柄。
-                </span>
+              <div className="rowset">
+                <Row label="采集方式" stack>
+                  <Segmented
+                    items={[
+                      { value: 'pad', label: '手柄' },
+                      { value: 'keyboard', label: '键盘' },
+                      { value: 'both', label: '两者' },
+                    ]}
+                    value={settings.inputSource}
+                    onChange={(v) => patch({ inputSource: v as Settings['inputSource'] })}
+                  />
+                </Row>
+                <Row label={`摇杆死区 ${(settings.deadzone * 100).toFixed(0)}%`} stack>
+                  <RangeInput
+                    min={0.02}
+                    max={0.45}
+                    step={0.01}
+                    value={settings.deadzone}
+                    onChange={(v) => patch({ deadzone: v })}
+                  />
+                </Row>
+                <Row label="手柄序号" stack>
+                  <Segmented
+                    items={[0, 1, 2, 3].map((index) => ({ value: index, label: `第 ${index + 1} 个` }))}
+                    value={settings.padIndex}
+                    onChange={(v) => patch({ padIndex: v })}
+                  />
+                </Row>
+                <Row label="键盘对照" stack>
+                  <Segmented
+                    items={[
+                      { value: 'nbakol2-key-ol', label: '2KOL' },
+                      { value: 'nbakol2-key-2k17', label: '2K17' },
+                      { value: '', label: '不显示' },
+                    ]}
+                    value={settings.equivPresetId}
+                    onChange={(v) => patch({ equivPresetId: v })}
+                  />
+                </Row>
               </div>
             </div>
 
             <div className="stack">
-              <div className="card">
-                <div className="card-head">
+              <div className="panel">
+                <div className="panel-head">
                   <h2>外观</h2>
                 </div>
-                <div className="field">
-                  <label>主题色</label>
-                  <div className="segmented">
-                    {(
-                      [
-                        ['orange', '篮球橙'],
-                        ['cyan', '电竞青'],
-                        ['violet', '紫罗兰'],
-                      ] as Array<[Settings['accent'], string]>
-                    ).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={settings.accent === value ? 'active' : ''}
-                        onClick={() => patch({ accent: value })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="rowset">
+                  <Row label="主题色" stack>
+                    <Segmented
+                      items={[
+                        { value: 'orange', label: '篮球橙' },
+                        { value: 'cyan', label: '电竞青' },
+                        { value: 'violet', label: '紫罗兰' },
+                      ]}
+                      value={settings.accent}
+                      onChange={(v) => patch({ accent: v as Settings['accent'] })}
+                    />
+                  </Row>
+                  <Row label="键帽上显示动作名">
+                    <Switch
+                      checked={settings.showActionNameOnKey}
+                      onChange={(v) => patch({ showActionNameOnKey: v })}
+                    />
+                  </Row>
                 </div>
-                <Switch
-                  label="键帽上显示动作名"
-                  checked={settings.showActionNameOnKey}
-                  onChange={(v) => patch({ showActionNameOnKey: v })}
-                />
               </div>
-              <div className="card">
-                <div className="card-head">
+
+              <div className="panel">
+                <div className="panel-head">
                   <h2>其它</h2>
                 </div>
-                <div className="kv">
-                  <span>版本</span>
-                  <b>1.0.0</b>
+                <div className="rowset">
+                  <Row label="版本">
+                    <span className="value">{APP_VERSION}</span>
+                  </Row>
                 </div>
-                <div className="btn-row">
+                <div className="btn-row wrap panel-foot">
                   <button
                     type="button"
-                    className="btn ghost"
+                    className="btn"
                     onClick={() => {
                       if (window.confirm('恢复默认设置？自定义方案不会被删除')) {
                         patch({
@@ -492,7 +421,7 @@ export function Console() {
                     恢复默认设置
                   </button>
                   {bridge.desktop && (
-                    <button type="button" className="btn ghost danger" onClick={() => bridge.quit()}>
+                    <button type="button" className="btn danger" onClick={() => bridge.quit()}>
                       退出程序
                     </button>
                   )}
@@ -502,7 +431,7 @@ export function Console() {
           </section>
         )}
 
-        {tab === 'help' && <HelpPanel status={status} />}
+        {tab === 'help' && <Guide status={status} />}
       </main>
 
       {!ready && <div className="loading">正在加载设置…</div>}
@@ -510,120 +439,219 @@ export function Console() {
   );
 }
 
-function StatusBadge({ ok, text }: { ok: boolean; text: string }) {
+function Pill({ on, text }: { on: boolean; text: string }) {
   return (
-    <span className={`badge ${ok ? 'ok' : 'warn'}`}>
+    <span className={`pill ${on ? 'on' : 'off'}`}>
       <i />
       {text}
     </span>
   );
 }
 
-function Switch({
-  label,
-  tip,
-  checked,
-  onChange,
-}: {
-  label: string;
-  tip?: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
+function Row({ label, children, stack = false }: { label: string; children: React.ReactNode; stack?: boolean }) {
   return (
-    <label className="switch-row">
-      <div>
-        <span>{label}</span>
-        {tip && <small>{tip}</small>}
-      </div>
+    <div className={`row ${stack ? 'row-stack' : ''}`}>
+      <span className="row-label">{label}</span>
+      <div className="row-control">{children}</div>
+    </div>
+  );
+}
+
+function Switch({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="toggle">
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span className="switch" />
+      <span className="track" />
     </label>
   );
 }
 
-function Slider({
-  label,
+function RangeInput({
   min,
   max,
   step,
   value,
   onChange,
 }: {
-  label: string;
   min: number;
   max: number;
   step: number;
   value: number;
   onChange: (value: number) => void;
 }) {
+  const percent = Math.round(((value - min) / (max - min)) * 100);
   return (
-    <label className="slider-row">
-      <span>{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </label>
+    <input
+      type="range"
+      className="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      style={{ '--fill': `${percent}%` } as React.CSSProperties}
+      onChange={(event) => onChange(Number(event.target.value))}
+    />
   );
 }
 
-function HelpPanel({ status }: { status: StatusPayload }) {
+function Segmented<T extends string | number>({
+  items,
+  value,
+  onChange,
+}: {
+  items: Array<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
   return (
-    <section className="stack">
-      <div className="card">
-        <div className="card-head">
+    <div className="segmented">
+      {items.map((item) => (
+        <button
+          key={String(item.value) || 'off'}
+          type="button"
+          className={value === item.value ? 'active' : ''}
+          onClick={() => onChange(item.value)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Guide({ status }: { status: StatusPayload }) {
+  return (
+    <section className="stack guide">
+      <div className="panel">
+        <div className="panel-head">
           <h2>三步上播</h2>
         </div>
         <ol className="steps">
           <li>
-            <b>连上手柄</b>：手柄插 USB 或连蓝牙，随便按一下任意键。顶部显示「手柄已连接」就成了。
+            <b>连手柄</b>：插 USB 或连蓝牙，按一下任意键，顶部灯变绿。
           </li>
           <li>
-            <b>选方案</b>：去「按键方案」，用手柄玩就打「NBA2KOL2 · 手柄」；用键盘玩就选「2KOL 预设」。
+            <b>选方案</b>：「按键方案」页选「NBA2KOL2 · 手柄」；用键盘打就选「2KOL 预设」。
           </li>
           <li>
-            <b>开浮窗</b>：回「直播浮窗」点「开启浮窗」，浮窗会浮在游戏上面。拖到画面下角／右上角，鼠标穿透开着不影响操作。
+            <b>开浮窗</b>：「直播浮窗」页点「开启浮窗」，再按需摆到画面角落。
           </li>
         </ol>
-        <p className="hint">
-          想在 OBS 里用：把「OBS 浏览器源」地址粘到 浏览器来源里，勾「允许透明」，比窗口捕获干净。
-        </p>
       </div>
 
-      <div className="card">
-        <div className="card-head">
-          <h2>快捷键</h2>
+      <div className="panel">
+        <div className="panel-head">
+          <h2>直播浮窗</h2>
         </div>
-        <ul className="kv-list">
-          <li>
-            <span>显示 / 隐藏浮窗</span>
-            <b>Ctrl + Shift + F</b>
-          </li>
-          <li>
-            <span>锁定 / 解锁鼠标穿透</span>
-            <b>Ctrl + Shift + L</b>
-          </li>
-        </ul>
+        <dl className="features">
+          <dt>开启 / 关闭浮窗</dt>
+          <dd>独立置顶窗口，浮在游戏上。关掉控制台不影响浮窗，程序在托盘里继续跑。</dd>
+          <dt>鼠标穿透</dt>
+          <dd>开启后鼠标穿不过去点不到浮窗，游戏完全不受影响。默认开着。</dd>
+          <dt>拖动浮窗</dt>
+          <dd>先关掉鼠标穿透（或按 Ctrl + Shift + L），浮窗顶部会出现虚线拖动条「⠿ 按住拖动」，整块都能按住拖；拖完再开回穿透。</dd>
+          <dt>回到右下角</dt>
+          <dd>拖到屏幕外或被分辨率变化挤丢了，点这个按钮，或在托盘菜单里选「浮窗回到右下角」。</dd>
+          <dt>始终置顶</dt>
+          <dd>浮窗永远压在游戏画面之上；关掉后会被其他窗口盖住。</dd>
+          <dt>缩放</dt>
+          <dd>0.6 到 2.2 倍。内容变宽时窗口会自动往左撑，保证整块留在屏幕里。</dd>
+          <dt>背景</dt>
+          <dd>透明：浏览器源专用，真透明；纯黑：窗口捕获时最稳；绿幕：色度键抠图，色号 #00b140。</dd>
+          <dt>显示手柄 / 键盘 / 动作播报</dt>
+          <dd>三块独立开关。键盘只在「采集方式是键盘」或「开了键盘对照」时才显示。</dd>
+          <dt>教学模式</dt>
+          <dd>手柄和键盘同屏：手柄按下时，键盘上对应的等效键一起点亮，播报区显示「A ▸ S 传球」，方便用键盘的观众照着学。</dd>
+        </dl>
       </div>
 
-      <div className="card">
-        <div className="card-head">
+      <div className="panel">
+        <div className="panel-head">
+          <h2>按键方案</h2>
+        </div>
+        <dl className="features">
+          <dt>选择方案</dt>
+          <dd>内置 4 套：2KOL 手柄、2KOL 键盘预设、2K17 键盘预设、通用手柄。点卡片即切换，采集方式和显示面板会一起跟着切。</dd>
+          <dt>现场学习</dt>
+          <dd>点映射表里「输入」那一格，然后按手柄键（或键盘键），程序自动填入；Esc 取消。</dd>
+          <dt>改动作名</dt>
+          <dd>「游戏动作」列可以直接改，例如把「投篮 / 抢断」改成你自己的叫法，浮窗和播报会同步。</dd>
+          <dt>导入 / 导出</dt>
+          <dd>导出成 JSON 备份或分享给同行；导入后成为一份新方案，不会覆盖内置方案。改内置方案时会自动派生一份「· 我的」副本。</dd>
+        </dl>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <h2>设置</h2>
+        </div>
+        <dl className="features">
+          <dt>采集方式</dt>
+          <dd>手柄：只读浏览器手柄 API，不碰系统；键盘：启动全局键盘监听（只读、不注入）；两者：都监听。</dd>
+          <dt>摇杆死区</dt>
+          <dd>默认 18%。摇杆轻微漂移时调大一点，推满不亮时调小一点。</dd>
+          <dt>手柄序号</dt>
+          <dd>同时插了多个手柄时，指定显示第几个。</dd>
+          <dt>键盘对照</dt>
+          <dd>给观众看的那套键位：2KOL（方向键移动）或 2K17（WASD）。选「不显示」就只显示手柄，键盘面板随之隐藏。</dd>
+          <dt>主题色</dt>
+          <dd>篮球橙 / 电竞青 / 紫罗兰，控制台和浮窗同步换色。</dd>
+          <dt>键帽上显示动作名</dt>
+          <dd>键盘键帽下方显示对应动作，画面信息更全；嫌挤可以关掉。</dd>
+          <dt>恢复默认设置</dt>
+          <dd>只重置外观和显示参数，自定义方案不会被删。</dd>
+        </dl>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <h2>接进 OBS</h2>
+        </div>
+        <dl className="features">
+          <dt>浏览器源（推荐）</dt>
+          <dd>添加来源 → 浏览器 → 粘贴上面的地址 → 宽高填 1400×320 左右 → 勾「允许透明」。真透明，和游戏全屏方式无关。</dd>
+          <dt>窗口捕获</dt>
+          <dd>选标题为「Controller2Key 浮窗 · 窗口捕获选这个」的窗口，捕获方式必须选「Windows 10 (1903 and up)」，背景改「纯黑」或「绿幕」。</dd>
+          <dt>抓不到怎么办</dt>
+          <dd>检查：浮窗真开了 → 选对窗口 → 捕获方式选 WGC → 背景不是透明 → 游戏不是独占全屏 → 没用「游戏捕获」这类只抓游戏进程的来源。</dd>
+          <dt>权限不一致</dt>
+          <dd>OBS 或游戏以管理员身份运行时，本程序也建议用管理员身份启动，否则可能抓不到。</dd>
+        </dl>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <h2>快捷键与状态</h2>
+        </div>
+        <div className="rowset">
+          <Row label="显示 / 隐藏浮窗">
+            <span className="value">Ctrl + Shift + F</span>
+          </Row>
+          <Row label="锁定 / 解锁鼠标穿透">
+            <span className="value">Ctrl + Shift + L</span>
+          </Row>
+          <Row label="键盘监听">
+            <span className="value">{status.hook ? '监听中' : status.hookMessage || '未启动'}</span>
+          </Row>
+          <Row label="本地服务端口">
+            <span className="value">{status.serverPort || '未启动'}</span>
+          </Row>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
           <h2>常见问题</h2>
         </div>
-        <dl className="faq">
-          <dt>手柄连上了但界面没反应？</dt>
-          <dd>先在手柄上按一下任意键（浏览器要在收到一次输入后才会识别手柄）；还不行就拔插一次，或者换 USB 口（有些手柄要开「Xbox 模式」）。</dd>
-          <dt>键盘按了不亮？</dt>
-          <dd>看顶部「键盘监听中」是不是没亮：把它设成「键盘」或「两者都要」后重新开浮窗。当前状态：{status.hook ? '已在监听' : status.hookMessage || '未启动'}。</dd>
-          <dt>观众看不到浮窗 / OBS 抓不到？</dt>
-          <dd>透明窗口有的采集方式抓不到，改用「OBS 浏览器源」地址，或者把背景切「绿幕」+ 色度键。</dd>
-          <dt>会影响游戏判定吗？</dt>
-          <dd>手柄模式只读浏览器手柄 API，不发任何按键；键盘模式只「监听」按键，不注入、不拦截，不会改动游戏输入。</dd>
+        <dl className="features">
+          <dt>手柄连上了但界面没反应</dt>
+          <dd>先按一下手柄任意键（浏览器收到一次输入后才识别手柄）；仍不行就拔插一次，或换 USB 口（部分手柄要切 Xbox 模式）。</dd>
+          <dt>键盘按了不亮</dt>
+          <dd>看顶部「键盘监听」灯：需要采集方式为「键盘」或「两者」，改完重新开一次浮窗。</dd>
+          <dt>会影响游戏判定吗</dt>
+          <dd>不会。手柄模式只读浏览器手柄 API；键盘模式只监听、不注入、不拦截，游戏收到的输入和原来完全一样。</dd>
+          <dt>会不会被反作弊盯上</dt>
+          <dd>不发任何按键、不读写游戏内存，只是显示层；仍建议不要与其他注入类工具同时使用。</dd>
         </dl>
       </div>
     </section>
