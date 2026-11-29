@@ -12,7 +12,7 @@ import type { Bind, Preset, Settings, StatusPayload } from '../lib/types';
 
 type Tab = 'overlay' | 'mapping' | 'settings' | 'help';
 
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 
 const BG_OPTIONS: Array<{ value: Settings['bg']; label: string }> = [
   { value: 'transparent', label: '透明' },
@@ -657,3 +657,4 @@ function Guide({ status }: { status: StatusPayload }) {
     </section>
   );
 }
+

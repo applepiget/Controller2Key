@@ -174,9 +174,12 @@ async function captureShots() {
     await save(mainWin, `console-${tabs[i]}.png`);
   }
 
+  const fakeId = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
   applyPatch({ bg: 'black', inputSource: 'pad', showPad: true, showKeyboard: false, showActions: true, scale: 1, locked: true });
   createOverlayWindow();
-  await wait(1200);
+  await wait(900);
+  await injectFakePad(fakeId, false);
+  await wait(500);
   if (overlayWin) await save(overlayWin, 'overlay-pad.png');
 
   applyPatch({ bg: 'black', inputSource: 'keyboard', showPad: false, showKeyboard: true });
@@ -188,7 +191,6 @@ async function captureShots() {
   applyPatch({ bg: 'black', inputSource: 'pad', showPad: true, showKeyboard: true, showActions: true });
   recreateOverlayWindow();
   await wait(900);
-  const fakeId = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
   await injectFakePad(fakeId);
   await wait(1000);
   if (overlayWin) await save(overlayWin, 'overlay-teach.png');

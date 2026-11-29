@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { PadArt } from './PadArt';
 import { isButtonPressed, type PadSnapshot } from '../lib/pad';
 import { padFamily, padLabels, shortPadName, type PadFamily } from '../lib/padFamily';
 
@@ -25,6 +26,18 @@ export function PadView({ pad, compact = false }: Props) {
   const labels = padLabels(family);
   const pressed = (index: number) => isButtonPressed(pad, index);
   const [ax, ay, bx, by] = pad.axes;
+  // Xbox 家族直接用参考站的原机组图；Switch 仍用矢量版，保证 BAYX 错位标签正确
+  if (family !== 'switch') {
+    return (
+      <div className={`pad-frame ${compact ? 'compact' : ''}`}>
+        <PadArt pad={pad} compact={compact} />
+        <span className={`pad-caption ${pad.connected ? '' : 'offline'}`}>
+          {pad.connected ? shortPadName(pad.id) : '未检测到手柄'}
+        </span>
+      </div>
+    );
+  }
+
   const uid = useId().replace(/:/g, '');
   const shell = `shell-${uid}`;
   const knob = `knob-${uid}`;
@@ -187,3 +200,4 @@ export function PadView({ pad, compact = false }: Props) {
     </svg>
   );
 }
+
